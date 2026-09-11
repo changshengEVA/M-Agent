@@ -1,4 +1,0 @@
-# Scene log: cross-transaction chronological narrative per thread.
-system: scene
-persist_jsonl: true
-# persist_dir is resolved by the active runtime from owner_id.
