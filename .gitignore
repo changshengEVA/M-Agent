@@ -1,4 +1,7 @@
 .venv/
+.venv-v0/
+.venv-voice/
+/artifacts/
 venv/
 __pycache__/
 *.py[cod]

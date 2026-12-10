@@ -1,0 +1,60 @@
+/* Isolated browser checks; all changing inputs below are explicitly synthetic QA fixtures. */
+(async function monitorBrowserQA() {
+  "use strict";
+  const checks=[],errors=[],calls=[];
+  const clone=value=>JSON.parse(JSON.stringify(value));
+  const assert=(ok,message)=>{if(!ok)throw new Error(message);};
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const error=event=>errors.push(String(event.message||event.reason?.stack||event.reason));
+  window.addEventListener("error",error);window.addEventListener("unhandledrejection",error);
+  async function check(name,run){try{await run();checks.push({name,passed:true});}catch(e){checks.push({name,passed:false,error:String(e.stack||e)});}}
+  const nodes=selector=>[...document.querySelectorAll(selector)];
+  let saved,originalRequest;
+  function stub(value){request=async(path,body)=>{calls.push({path,mutation:body!==undefined});assert(path==="/api/state"&&body===undefined,"QA forbids runtime mutation");return clone(value);};}
+  function show(value){paused=false;mutationPending=false;pendingRestart=false;selectedFrame=null;selectedSegment=null;threshold=10;$("threshold").value=10;frameTab="diff";fingerprints.clear();latest=value;connected=true;instance=value.runtime_instance_id;renderState(value);connectionState();}
+  function noOverflow(){const w=document.documentElement.clientWidth;assert(document.documentElement.scrollWidth<=w+1,"Document overflow "+document.documentElement.scrollWidth+" > "+w);assert(document.body.scrollWidth<=w+1,"Body overflow");}
+  function fixture(){
+    const state={mode:"real",runtime_instance_id:"qa-fixture",status:{phase:"running",run_id:null},affairs:[],monitor:{schema_version:2,sampled_count:6,unchanged_count:2,latest_frame_id:"F4",frames:[],frame_refs:{},advances:[],retention:{max_frames:128,max_advances:256,max_bytes:16777216,retained_bytes:1024}}};
+    for(const [i,score] of [null,5,10,25].entries())state.monitor.frames.push({event_id:"E"+i,ordinal:i+1,frame_id:"F"+(i+1),previous_frame_id:i?"F"+i:null,baseline:i===0,score,changed_count:i?1:0,total_count:20,frame:{frame_id:"F"+(i+1),perception_items:[{object_id:"input-"+i,content:{text:"具体输入 "+i}}],state_items:[],memory_items:[],sources:[]},diff:i?[{kind:"modified",key:"input-"+i,category:"perception",before:{text:"之前的具体内容"},after:{text:"具体输入 "+i}}]:[]});
+    const a1={affair_id:"A",title:"检验事务 A",status:"open",version:1,understanding:"第一步理解",goal:"形成说明",concerns:["等待材料"]};
+    const a2={...a1,version:2,understanding:"第二步理解",concerns:[]};
+    const a3={...a2,version:3,status:"resolved",understanding:"最终理解",completion_basis:"核对完成"};
+    const b1={affair_id:"B",title:"检验事务 B",status:"waiting",version:1,goal:"确认范围"};
+    const change=(after,before,frame)=>({affair_id:after.affair_id,title:after.title,kind:before?"advanced":"created",before,after,frame_ids:[frame],basis_frame_ids:[frame],trigger_frame_ids:[],evidence_ids:["evidence-"+frame],summary:"使用 "+frame+" 更新事务"});
+    state.monitor.advances=[{advance_id:"a1",step:1,run_id:"run1",read_frame_id:"F2",frame_ids:["F2"],affairs:[change(a1,null,"F2")]},{advance_id:"a2",step:2,run_id:"run1",read_frame_id:"F4",frame_ids:["F4"],affairs:[change(a2,a1,"F4"),change(b1,null,"F4")]},{advance_id:"a3",step:3,run_id:"run2",read_frame_id:"F4",frame_ids:["F4"],affairs:[change(a3,a2,"F4")]}];
+    state.affairs=[a3,b1];return state;
+  }
+  try{
+    for(let i=0;i<200&&!(typeof projected!=="undefined"&&projected&&connected);i++)await wait(50);
+    assert(projected&&connected,"Initial snapshot did not render");assert(displayed.monitor_snapshot,"QA must use an isolated snapshot server");saved=clone(displayed);originalRequest=request;stub(saved);
+    await check("snapshot uses recorder schema and forbids runtime actions",()=>{assert(projected.available,"Missing monitor schema 2");assert($("replace-button").disabled&&$("interrupt-button").disabled&&$("pause-button").disabled,"Snapshot action enabled");$("replace-button").click();assert(!calls.some(x=>x.mutation),"Snapshot mutation");noOverflow();});
+    const live=fixture();show(live);stub(live);
+    await check("only changed frames occupy nodes; shapes use strict threshold",()=>{
+      assert(nodes(".frame-node").length===3,"Unchanged sample/baseline became event node");
+      assert(!nodes('[data-frame-id="F3"]')[0].classList.contains("exceeded"),"Equal threshold considered over");
+      assert(nodes('[data-frame-id="F4"]')[0].classList.contains("exceeded"),"Over-threshold diamond missing");
+      const low=getComputedStyle(nodes('[data-frame-id="F2"] .frame-shape')[0]),high=getComputedStyle(nodes('[data-frame-id="F4"] .frame-shape')[0]);
+      assert(low.borderRadius!==high.borderRadius&&low.transform!==high.transform,"Shapes are not visually different");
+      const rects=nodes(".frame-node").map(n=>n.getBoundingClientRect());assert(Math.abs((rects[1].x-rects[0].x)-(rects[2].x-rects[1].x))<1,"Event intervals vary");
+    });
+    await check("frame click shows exact before/after and complete frame",()=>{nodes('[data-frame-id="F4"]')[0].click();assert(!$("frame-detail").hidden,"Frame detail closed");assert($("frame-diff").textContent.includes("之前的具体内容")&&$("frame-diff").textContent.includes("具体输入 3"),"Diff missing");$("frame-tab-full").click();assert(!$("frame-full").hidden&&$("frame-diff").hidden,"Frame tab failed");const raw=nodes("#frame-full > details pre")[0];assert(JSON.parse(raw.textContent).frame_id==="F4","Full original frame missing");assert($("frame-links").querySelectorAll("button").length===3,"Frame-to-affair links incorrect");noOverflow();});
+    await check("fixed steps support multiple affairs and contiguous segments without left endpoints",()=>{assert(nodes(".gantt-step-label").map(n=>n.textContent).join() === "S1,S2,S3","Wrong advancement axis");assert(nodes('[data-step="2"] .segment-hit').length===2,"Multi-affair advancement split into columns");assert(nodes(".segment-hit").length===4&&nodes(".endpoint").length===4,"Each advance needs one middle and one right target");assert(!document.querySelector('[data-part="left"]'),"Left endpoint must not exist");const first=document.querySelector('[data-affair-id="A"][data-step="1"] .advance-segment').getBoundingClientRect(),second=document.querySelector('[data-affair-id="A"][data-step="2"] .advance-segment').getBoundingClientRect();assert(Math.abs(first.right-second.left)<2,"Consecutive advances have an artificial gap");assert(Math.abs(first.width-76)<2,"Advancement width not fixed");});
+    await check("frame selection highlights only its recorded advances",()=>{selectFrame("F2");assert(nodes(".gantt-cell.linked").length===1,"Frame association guessed from run or current frame");assert(document.querySelector('.gantt-cell.linked').dataset.step==="1","Wrong linked advancement");});
+    await check("last right endpoint remains visible and directly clickable",()=>{$("gantt").scrollLeft=$("gantt").scrollWidth;const end=document.querySelector('[data-affair-id="A"][data-step="3"] .endpoint');end.scrollIntoView({block:"center",inline:"nearest"});const r=end.getBoundingClientRect();assert(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===end,"Latest-state column covers the final endpoint");});
+    await check("middle hover exposes frame and right endpoint keeps historical state",()=>{const mid=document.querySelector('[data-affair-id="A"][data-step="1"] .segment-hit');mid.dispatchEvent(new PointerEvent("pointerenter",{clientX:100,clientY:300}));assert($("hover-card").textContent.includes("F2"),"Middle hover missing basis frame");const end=document.querySelector('[data-affair-id="A"][data-step="1"] .endpoint');end.focus();assert($("hover-card").textContent.includes("第一步理解")&&!$("hover-card").textContent.includes("最终理解"),"Endpoint shows current rather than historical state");end.click();assert(selectedPart==="right"&&$("advance-content").textContent.includes("第一步理解"),"Endpoint click failed");assert(!$("advance-content").textContent.includes("最终理解"),"Historical panel leaked latest state");assert(nodes('[data-frame-id="F2"]')[0].classList.contains("related"),"Reverse frame highlight missing");renderState(live);assert(nodes('[data-frame-id="F2"]')[0].classList.contains("related"),"Polling removed reverse highlight");noOverflow();});
+    await check("threshold adjustment changes shapes without changing history",()=>{$("threshold").value=25;$("threshold").dispatchEvent(new Event("change"));assert(nodes(".frame-node.exceeded").length===0,"Equal-threshold node stayed diamond");assert(projected.steps.length===3&&projected.frames.length===4,"Threshold altered records");$("threshold").value=10;$("threshold").dispatchEvent(new Event("change"));});
+    await check("pause accepts incoming state and freezes display until resume",async()=>{const before=displayed;$("pause-button").click();const next=clone(live);next.monitor.sampled_count=20;stub(next);await poll();assert(paused&&displayed===before&&latest.monitor.sampled_count===20,"Pause did not separate latest/displayed");$("pause-button").click();assert(!paused&&displayed.monitor.sampled_count===20,"Resume failed");});
+    await check("restart during pause preserves selection even when threshold changes",async()=>{selectFrame("F2");$("pause-button").click();const next=clone(live);next.runtime_instance_id="qa-restarted";stub(next);await poll();$("threshold").value=11;$("threshold").dispatchEvent(new Event("change"));assert(displayed.runtime_instance_id==="qa-fixture"&&selectedFrame==="F2"&&pendingRestart,"Threshold applied pending restart");$("pause-button").click();assert(displayed.runtime_instance_id==="qa-restarted"&&!selectedFrame&&!selectedSegment,"Restart did not reset selection on resume");});
+    await check("old snapshots cannot fabricate event history",()=>{const old=clone(live);delete old.monitor;show(old);assert(!projected.available&&!nodes(".frame-node").length&&!nodes(".segment-hit").length,"Old snapshot created fake history");assert(!$("compatibility-note").hidden,"Missing compatibility explanation");});
+    await check("hostile frame content remains plain text",()=>{const safe=clone(live),hostile='<img src=x onerror="window.__injected=1"><script>window.__injected=2</scr'+'ipt>';safe.monitor.frames[3].frame.perception_items[0].content.text=hostile;show(safe);selectFrame("F4");$("frame-tab-full").click();assert($("frame-full").textContent.includes(hostile),"Original text lost");assert(!$("frame-full").querySelector("img,script")&&!window.__injected,"Frame content executed");noOverflow();});
+    await check("unavailable input retains last valid picture",async()=>{const before=displayed;stub({mode:"invalid"});await poll();assert(displayed===before&&!connected&&!$("connection-error").hidden,"Invalid response replaced last state");});
+    await check("all QA requests are read-only",()=>{assert(calls.length>=3,"Poll exercises did not run");assert(calls.every(x=>x.path==="/api/state"&&!x.mutation),"QA attempted backend mutation");});
+  }catch(e){errors.push(String(e.stack||e));}
+  finally{
+    if(saved){try{show(saved);notice("connection-error","");notice("action-feedback","");const detail=new URLSearchParams(location.search).get("detail");if(detail==="step"&&projected.segments.length)selectAdvance(projected.segments[1].id,"right");if(detail==="frame"&&projected.frames.length>1)selectFrame(projected.frames[1].frame_id);window.scrollTo(0,0);}catch(e){errors.push(String(e.stack||e));}}
+    if(originalRequest)request=originalRequest;
+    const report={viewport:{width:innerWidth,height:innerHeight},checks,passed:checks.filter(c=>c.passed).length,failed:checks.filter(c=>!c.passed).length+errors.length,errors};window.__monitorQAResult=report;document.documentElement.dataset.monitorQa=report.failed?"failed":"passed";
+    try{await fetch("/qa/result",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(report)});}catch(e){console.error(e);}
+    window.removeEventListener("error",error);window.removeEventListener("unhandledrejection",error);
+  }
+})();

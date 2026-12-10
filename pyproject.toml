@@ -13,3 +13,7 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+m_agent = ["py.typed"]
+"m_agent.web" = ["static/*.html", "static/*.js", "static/*.css"]

@@ -1,0 +1,43 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f8f9f7">
+  <title>M-Agent · 主体智能持续存在</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="chat-app">
+  <aside class="sidebar" id="sidebar" aria-label="工作空间导航">
+    <a class="brand" href="/" aria-label="M-Agent 工作空间"><span class="brand-mark" aria-hidden="true">M<span></span></span><span>M-Agent<small>主体智能持续存在</small></span></a>
+    <div class="side-section"><span class="eyebrow">WORKSPACE</span><div class="workspace-link"><span class="workspace-glyph" aria-hidden="true">◈</span><div><strong>当前工作空间</strong><small>理解、关注与活动的接续</small></div><span class="workspace-indicator" aria-hidden="true"></span></div></div>
+    <nav class="side-links">
+      <a href="/monitor" target="m-agent-monitor" rel="noopener" class="side-link monitor-link"><span class="nav-symbol" aria-hidden="true">▥</span><span>运行监视器<small>查看主体如何跨次接续</small></span><span aria-hidden="true">↗</span></a>
+      <button type="button" class="side-link" id="files-button" aria-expanded="false" aria-controls="files-panel"><span class="nav-symbol" aria-hidden="true">▤</span><span>工作文件<small id="side-file-note">已上传与实际交付的文件</small></span><span id="file-count" class="count">0</span></button>
+    </nav>
+    <div class="sidebar-bottom"><div class="system-state" id="side-connection"><span class="state-dot"></span><span id="side-status">正在连接运行时</span></div><p>当前进程共享一个工作空间。对话与事务保留至服务关闭，文件实际保存在本机。</p><a href="/monitor#system" target="m-agent-monitor" rel="noopener" class="model-link" id="model-label">模型配置与运行状态 ↗</a></div>
+  </aside>
+  <div class="main-column">
+    <header class="chat-header"><div class="header-left"><button id="menu-button" type="button" class="icon-button mobile-menu" aria-label="展开导航" aria-expanded="false" aria-controls="sidebar">☰</button><div><h1>工作空间</h1><span id="header-note">感知变化，保留理解，接续活动。</span></div></div><div class="header-actions"><span class="connection-pill" id="connection"><span class="state-dot"></span><span id="connection-label">连接中</span></span><a href="/monitor" target="m-agent-monitor" rel="noopener" class="icon-button monitor-link" title="打开独立监视窗口" aria-label="打开独立监视窗口">▥</a></div></header>
+    <div class="banner error" id="connection-error" role="alert" hidden></div>
+    <div class="banner error" id="runtime-error" role="alert" hidden></div>
+    <main class="conversation-scroll" id="conversation-scroll" aria-label="对话">
+      <section class="welcome" id="welcome"><div class="welcome-emblem" aria-hidden="true">m<span>·</span></div><span class="eyebrow">CONTINUOUS SUBJECT INTELLIGENCE</span><h2>主体智能，<br>持续存在。</h2><p>理解可以沉淀，关注可以调整，<br>活动在一次次有限运行之间接续。</p><div class="starter-grid"><button type="button" data-prompt="你好，介绍一下你现在能帮我做什么。"><span aria-hidden="true">↗</span><strong>先聊一聊</strong><small>问问题、理清思路</small></button><button type="button" id="starter-upload"><span aria-hidden="true">▤</span><strong>一起处理文件</strong><small>上传资料，说明你的要求</small></button><button type="button" data-prompt="我想制定一份工作计划。请先向我了解目标、时间和已有条件，在信息不足时不要替我编造。"><span aria-hidden="true">◈</span><strong>推进一件事</strong><small>记住目标，补充信息后接续</small></button></div></section>
+      <div class="message-list" id="messages" role="log" aria-label="真实对话记录" aria-live="polite" aria-relevant="additions"></div>
+      <div class="run-line" id="run-line" role="status" hidden><span class="run-orbit" aria-hidden="true"></span><div><span id="run-text">主体正在处理</span><small id="run-detail"></small></div><a href="/monitor" target="m-agent-monitor" rel="noopener">查看运行 ↗</a></div>
+      <div id="scroll-anchor"></div>
+    </main>
+    <section class="composer-area" aria-label="发送信息">
+      <div class="feedback" id="action-feedback" role="status" hidden></div>
+      <div class="voice-strip" id="voice-strip" role="status" hidden><span class="record-light" id="record-light"></span><span id="voice-state">录音中</span><button type="button" class="text-button" id="voice-cancel">取消</button></div>
+      <form id="input-form" class="composer"><div class="attachment-tray" id="attachments" hidden></div><label class="sr-only" for="input-text">输入消息或文件处理要求</label><textarea id="input-text" rows="1" placeholder="给 M-Agent 发消息…" maxlength="12000"></textarea><div class="composer-controls"><div class="composer-tools"><button type="button" class="icon-button" id="upload-button" title="上传 UTF-8 文本、Markdown、CSV 或 JSON（每个最多 512 KiB）" aria-label="上传文件" disabled>＋</button><input id="file-input" type="file" accept=".txt,.md,.csv,.json" multiple hidden><button type="button" class="icon-button mic-button" id="record-button" title="录音转文字，识别后可编辑再发送" aria-label="开始录音" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3M8.5 21h7"/></svg></button><span class="composer-mode" id="composer-mode">文字 · 文件 · 语音</span></div><div class="send-controls"><button id="interrupt-button" type="button" class="stop-button" title="中断当前主体运行；已经发生的执行效果会保留" hidden>停止<span aria-hidden="true">■</span></button><button id="send-button" class="send-button" type="submit" title="发送消息" aria-label="发送消息" disabled>↑</button></div></div></form>
+      <div class="composer-footnote"><span id="input-meter">Enter 发送 · Shift + Enter 换行</span><span id="privacy-note">文件与消息经真实模型处理</span></div>
+      <audio id="reply-audio" controls hidden aria-label="助手语音回复"></audio>
+    </section>
+  </div>
+  <aside id="files-panel" class="files-panel" aria-labelledby="files-title" hidden><div class="panel-heading"><div><span class="eyebrow">WORK FILES</span><h2 id="files-title">工作文件</h2></div><button id="close-files" class="icon-button" type="button" aria-label="关闭工作文件面板">×</button></div><p class="panel-description">上传资料与实际生成的文件。版本以新文件保留，下载内容与服务端记录核对。</p><div id="files" class="file-list"><p class="empty-note">还没有工作文件。</p></div></aside>
+</body>
+</html>
+

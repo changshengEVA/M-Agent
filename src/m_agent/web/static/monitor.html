@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>M-Agent · 变化与推进</title>
+  <link rel="stylesheet" href="/static/monitor.css">
+  <script src="/static/monitor.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="/" target="m-agent-chat" rel="noopener"><span class="brand-mark">M<span></span></span><strong>M-Agent</strong><span class="brand-divider"></span><span>运行监视器</span></a>
+    <div class="header-actions"><span id="connection" class="connection"><i></i><span id="connection-label">正在连接</span></span><a href="/" target="m-agent-chat" rel="noopener">打开对话 ↗</a></div>
+  </header>
+  <main class="app-shell">
+    <div class="page-heading"><div><p class="eyebrow">CHANGES & CONTINUITY</p><h1>变化与推进<span>.</span></h1><p class="page-description">看见变化的内容，以及每一次事务推进。</p></div><div class="heading-actions"><button id="pause-button" class="button" type="button" aria-pressed="false">Ⅱ 暂停画面</button><details class="runtime-menu"><summary class="button">运行控制 ⌄</summary><div class="runtime-popover"><button id="replace-button" class="button" type="button" disabled>更换推理器</button><button id="interrupt-button" class="button danger" type="button" disabled>中断当前主体</button><small>中断不撤销已发生的执行效果。</small></div></details></div></div>
+    <div id="connection-error" class="notice error" role="alert" hidden></div><div id="action-feedback" class="notice" role="status" hidden></div>
+    <div id="compatibility-note" class="notice" role="status" hidden></div>
+    <div class="status-strip"><span id="runtime-label">等待运行记录</span><span id="recording-label">以事件和推进步记录</span><span id="sync-label">—</span></div>
+
+    <section id="pss-section" class="panel pss-panel" aria-labelledby="pss-title">
+      <div class="panel-heading"><div class="section-title"><span class="section-index">01</span><h2 id="pss-title">PSS 变化事件</h2><span id="frame-count" class="count-label">0 个变化帧</span></div><div class="threshold-control"><label for="threshold">变化阈值</label><input id="threshold" type="number" min="0" max="100" step="1" value="10" aria-describedby="threshold-note"><span>%</span></div></div>
+      <div class="axis-toolbar"><div class="shape-legend"><span><i class="legend-circle"></i>变化 ≤ 阈值</span><span><i class="legend-diamond"></i>变化 &gt; 阈值</span></div><div class="axis-actions"><button id="baseline-button" type="button" class="text-button" hidden>初始基准</button><button id="frames-latest" type="button" class="text-button">回到最新 →</button></div></div>
+      <div id="frame-axis" class="frame-axis" aria-label="PSS 变化帧，按事件顺序排列"><div class="empty-state">等待第一帧 PSS。</div></div>
+      <div class="panel-caption"><span id="threshold-note">变化项数 ÷ 前后采样内容项并集。阈值用于形状标记。</span><span id="sampling-note">未变化的采样不占节点。</span></div>
+      <div id="frame-detail" class="frame-detail" hidden>
+        <div class="detail-heading"><div><p id="frame-detail-kicker" class="eyebrow">SELECTED FRAME</p><h3 id="frame-detail-title"></h3></div><button id="close-frame" class="icon-button" type="button" aria-label="关闭帧详情">×</button></div>
+        <div id="frame-facts" class="fact-row"></div>
+        <div id="frame-links" class="frame-links"></div>
+        <div class="detail-tabs" role="tablist" aria-label="帧内容"><button id="frame-tab-diff" class="detail-tab" type="button" role="tab" aria-selected="true" aria-controls="frame-diff">变化内容</button><button id="frame-tab-full" class="detail-tab" type="button" role="tab" aria-selected="false" aria-controls="frame-full">完整帧</button></div>
+        <div id="frame-diff" role="tabpanel" aria-labelledby="frame-tab-diff" class="diff-list"></div>
+        <div id="frame-full" role="tabpanel" aria-labelledby="frame-tab-full" hidden></div>
+      </div>
+    </section>
+
+    <section id="affair-section" class="panel affair-panel" aria-labelledby="affair-title">
+      <div class="panel-heading"><div class="section-title"><span class="section-index">02</span><h2 id="affair-title">事务推进</h2><span id="step-count" class="count-label">0 次推进</span></div><div class="axis-actions"><button id="clear-link" class="text-button" type="button" hidden>清除关联筛选</button><button id="steps-latest" class="text-button" type="button">回到最新 →</button></div></div>
+      <div class="gantt-instruction"><span>每格表示主体的一次推进，空白表示该步未推进此事务。</span><span><i class="segment-sample"></i>中段：依据帧与动作 <i class="endpoint-sample"></i>右端：推进后的状态</span></div>
+      <div id="gantt" class="gantt-scroll" aria-label="事务推进图，横坐标为固定间隔的推进步"><div class="empty-state">工作空间产生事务推进后，会在这里留下线段。</div></div>
+      <div class="panel-caption"><span id="step-window">一次推进涉及多个事务时，在同一列的多行显示。</span><span>线段长度不表示耗时</span></div>
+      <div id="advance-detail" class="advance-detail" hidden>
+        <div class="detail-heading"><div><p id="advance-kicker" class="eyebrow">ADVANCE DETAIL</p><h3 id="advance-title"></h3></div><button id="close-advance" class="icon-button" type="button" aria-label="关闭推进详情">×</button></div>
+        <div id="advance-content"></div>
+      </div>
+    </section>
+    <footer class="app-footer"><span id="retention-note">有界事件窗口 · 保留关联帧与事务状态</span><span id="source-note">M-Agent / Runtime monitor</span></footer>
+    <div id="hover-card" class="hover-card" role="tooltip" hidden></div>
+  </main>
+</body>
+</html>
