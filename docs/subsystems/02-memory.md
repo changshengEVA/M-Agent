@@ -6,7 +6,7 @@
 
 ## 2. 产出的信号
 
-参数定义见 [memory.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/memory.py#L204-L315)：
+参数定义见 [memory.py](../../src/m_agent/subsystems/memory.py#L204-L315)：
 
 | `kind` | `p0` | `u0` | `τP` | `τR` | `κ` | 计入短时现场 | `payload` 字段 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -18,7 +18,7 @@
 
 - **外部 API**：`add_memory(text, meta=None)` 注入种子记忆，自动标记 `seeded=True`（不受 `recent_exclusion_ms` 过滤且不受衰减淘汰影响，可立即被联想检索到）；在实验台通过 `add_memory` 注入时同时写入 `ArchiveStore` 备忘。
 - **广播反应（`on_broadcast`）**：
-  - **两档分工（自动弱检索 vs 内生深回想）**：广播总线侧运行异步联想弱检索；当意识流发出未闭合求索念头（`focus.kind == THOUGHT and focus.is_unclosed`）且活跃池未命中合格记忆时，自动下潜检索档案库 `ArchiveStore`（[archive.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/archive.py)），命中结果以原生 `MEMORY_ECHO` 投回舞台并同步强化回活跃记忆池。已废弃早期的 `tool="recall"` / `tool="memo"` 记忆伪工具调用。
+  - **两档分工（自动弱检索 vs 内生深回想）**：广播总线侧运行异步联想弱检索；当意识流发出未闭合求索念头（`focus.kind == THOUGHT and focus.is_unclosed`）且活跃池未命中合格记忆时，自动下潜检索档案库 `ArchiveStore`（[archive.py](../../src/m_agent/subsystems/archive.py)），命中结果以原生 `MEMORY_ECHO` 投回舞台并同步强化回活跃记忆池。已废弃早期的 `tool="recall"` / `tool="memo"` 记忆伪工具调用。
   - **情景缓冲与内生参与度门控编码**：`SENSORY_ONSET` / `THOUGHT` / `VOLITION` / `MEMORY_ECHO`（仅跳过外发工具调用指令本身，工具经 `SensorySubsystem` 返回的感知结果与其他外部刺激平权参与舞台、联想与记忆巩固）先进入内存短时情景缓冲；通过 `ctx.schedule_at` 单次消抖定时器在**静默满 `episode_gap_ms`（15 s）**或**连续累积满 `episode_max_ms`（45 s）**时封口。仅当该幕包含主体内生参与证据时才异步巩固入库（高 `u0` 的普通 `dialog` 若选择合法沉默则不污染档案库）：
     1. 出现 `VOLITION`（开口或行动）；
     2. 出现未闭合张力（`is_unclosed == True`）；
@@ -62,13 +62,13 @@
 ## 8. v1 已知局限与待实验问题
 
 - **关键词记忆只是降级方案**：`KeywordMemoryStore` 使用去前缀后的字符二元组 Jaccard 相似度，缺乏语义泛化；真实语义联想需配置 `.env` 的 Embedding 启用 `EmbeddingMemoryStore`。
-- **Embedding 存储目前为纯内存 + JSONL 原子重写**：[memory.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/memory.py) 逐条做线性余弦扫描，适合小规模实验，未引入向量索引。
+- **Embedding 存储目前为纯内存 + JSONL 原子重写**：[memory.py](../../src/m_agent/subsystems/memory.py) 逐条做线性余弦扫描，适合小规模实验，未引入向量索引。
 - **巩固摘要仍为纯规则拼接**：v1.5 已接入物理门控情景缓冲、近邻合并、保持率衰减淘汰与工具侧 SQLite FTS5 / Markdown 档案库（`ArchiveStore`），尚未接入 LLM 生成式摘要巩固或语义邻域连坐冷却。
 - **单次只吐 top-1**：每次广播最多返回 1 条最高分记忆。
 - **`EmbeddingMemoryStore` 无法在 `VirtualClock` 下运行**：它调用真实 HTTP 协程，仅用于 `RealTimeAsyncClock` 实验台。
 
 ## 9. 代码索引
 
-- 源码：[memory.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/memory.py) · 档案库：[archive.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/archive.py) · 向量客户端：[embedding.py](file:///e:/AI/M-Agent/src/m_agent/adapters/embedding.py)
-- 测试：[test_invariants.py](file:///e:/AI/M-Agent/tests/test_invariants.py)（不变量 4）· [test_memory_and_tools.py](file:///e:/AI/M-Agent/tests/test_memory_and_tools.py) · [test_adapters.py](file:///e:/AI/M-Agent/tests/test_adapters.py)
+- 源码：[memory.py](../../src/m_agent/subsystems/memory.py) · 档案库：[archive.py](../../src/m_agent/subsystems/archive.py) · 向量客户端：[embedding.py](../../src/m_agent/adapters/embedding.py)
+- 测试：[test_invariants.py](../../tests/test_invariants.py)（不变量 4）· [test_memory_and_tools.py](../../tests/test_memory_and_tools.py) · [test_adapters.py](../../tests/test_adapters.py)
 

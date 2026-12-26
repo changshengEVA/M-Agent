@@ -20,7 +20,7 @@
 
 ## 公共信号包络（`SignalEnvelope`）
 
-所有子系统向舞台投放的信号共享同一数据结构，定义见 [signals.py](file:///e:/AI/M-Agent/src/m_agent/contracts/signals.py#L22-L39)：
+所有子系统向舞台投放的信号共享同一数据结构，定义见 [signals.py](../../src/m_agent/contracts/signals.py#L22-L39)：
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
@@ -43,7 +43,7 @@
 
 ## 核心动力学三公式
 
-实现见 [dynamics.py](file:///e:/AI/M-Agent/src/m_agent/core/dynamics.py)，默认参数 `ValveParams(u_floor=0.12, beta=0.20, theta_max=0.78, p_min=0.02)`：
+实现见 [dynamics.py](../../src/m_agent/core/dynamics.py)，默认参数 `ValveParams(u_floor=0.12, beta=0.20, theta_max=0.78, p_min=0.02)`：
 
 1. **台上在场痕迹 `P_i(t)`**（仅在赢得广播激活 `stage_onset_ms` 后演化；未上台者恒为 `0`，决定是否驻留 `Stage` 快照）：
    $$P_i(t) = \begin{cases} p_0 \cdot \exp\!\left(-\dfrac{\max(0,\, t - t_{\text{stage}})}{\tau_P}\right), & t_{\text{stage}} \neq \varnothing \\ 0, & t_{\text{stage}} = \varnothing \end{cases}$$

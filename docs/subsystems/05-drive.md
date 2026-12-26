@@ -6,7 +6,7 @@
 
 ## 2. 产出的信号
 
-默认值定义见 [drive.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/drive.py#L15-L38)：
+默认值定义见 [drive.py](../../src/m_agent/subsystems/drive.py#L15-L38)：
 
 | `kind` | `p0` | `u0` | 台上 `τP` | 台下 `τκ` | `τR` | `κ` | `fired_count` 初始 | `payload` 字段 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,7 +53,7 @@
 
 ## 9. 代码索引
 
-- 源码：[drive.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/drive.py)
-- 测试：[test_invariants.py](file:///e:/AI/M-Agent/tests/test_invariants.py)（不变量 4）
-- 内置轨道：[quiet_night.json](file:///e:/AI/M-Agent/src/m_agent/lab/tracks/quiet_night.json)
+- 源码：[drive.py](../../src/m_agent/subsystems/drive.py)
+- 测试：[test_invariants.py](../../tests/test_invariants.py)（不变量 4）
+- 内置轨道：[quiet_night.json](../../src/m_agent/lab/tracks/quiet_night.json)
 

@@ -6,7 +6,7 @@
 
 ## 2. 产出的信号
 
-默认值定义见 [intention.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/intention.py#L22-L54)：
+默认值定义见 [intention.py](../../src/m_agent/subsystems/intention.py#L22-L54)：
 
 | `kind` | 模式 | `p0` | 默认 `u0` | 台上 `τP` | 台下 `τκ` | 默认 `τR` | 默认 `κ` | `payload` 字段 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -21,9 +21,9 @@
   - `add(text, *, kappa=None, u0=None, p0=0.9, tau_p_ms=2h, tau_r_ms=60s, cue=None)`；线索关键词按空白、`、`、`,`、`，` 切分。
   - `close(signal_id)`：置 `κ ← 0.0` 并通知容器。
   - `refresh(signal_id)`：将 `onset_ms` 与 `last_fired_ms` 刷新为当前时刻，`fired_count = max(1, fired_count)` 并通知容器（在途推进保鲜，避免正在顺畅干活时反复催促）。
-- **广播反应（`on_broadcast`）**（[intention.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/intention.py)）：
+- **广播反应（`on_broadcast`）**（[intention.py](../../src/m_agent/subsystems/intention.py)）：
   - 若焦点为 `SENSORY_ONSET` 且某条未闭合（`κ > 0`）意图的 `cue_keywords` **全部为焦点文本的子串** → **重武装点火**：`last_fired_ms=None, onset_ms=now, u0=0.80, κ=max(κ, 0.45)` 并通知容器；
-  - 对非自身相关广播运行两级本地自治门控（[resolution.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/resolution.py)）：
+  - 对非自身相关广播运行两级本地自治门控（[resolution.py](../../src/m_agent/subsystems/resolution.py)）：
     - 先经 `RelevanceScorer`（离线 `KeywordRelevanceScorer` / 在线 `EmbeddingRelevanceScorer`）初筛相关性；
     - 对高相关 `SENSORY_ONSET` / `VOLITION`（排除未完成工具调用）再经 `ClosureJudge`（离线 `RuleClosureJudge` / 在线 `LLMClosureJudge`）异步确认达成/取消后自主置 `κ ← 0.0`；
     - 对高相关 `THOUGHT` / `VOLITION` / `EFFERENCE_COPY` 未闭合项自动刷新 `onset_ms` 与 `last_fired_ms`（在途推进保鲜）。
@@ -55,11 +55,11 @@
 ## 8. v1 已知局限与待实验问题
 
 - **只能由实验者/轨道注入**：v1 中 LLM 无法自己创建新的临时意图；
-- **`cue` 只做子串全匹配**：[intention.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/intention.py#L99-L112) 使用 `all(kw in focus_text for kw in keywords)`，没有语义/向量匹配；
+- **`cue` 只做子串全匹配**：[intention.py](../../src/m_agent/subsystems/intention.py#L99-L112) 使用 `all(kw in focus_text for kw in keywords)`，没有语义/向量匹配；
 - **离线规则判定仅为降级方案**：真实语境下复杂语义推进/达成判定依赖在线注入的 `EmbeddingRelevanceScorer` 与 `LLMClosureJudge`。
 
 ## 9. 代码索引
 
-- 源码：[intention.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/intention.py)
-- 测试：[test_invariants.py](file:///e:/AI/M-Agent/tests/test_invariants.py)（不变量 5）· [test_tracks.py](file:///e:/AI/M-Agent/tests/test_tracks.py)
+- 源码：[intention.py](../../src/m_agent/subsystems/intention.py)
+- 测试：[test_invariants.py](../../tests/test_invariants.py)（不变量 5）· [test_tracks.py](../../tests/test_tracks.py)
 

@@ -10,7 +10,7 @@
 
 ## 2. 产出的信号
 
-默认值定义见 [action.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/action.py#L26-L56)：
+默认值定义见 [action.py](../../src/m_agent/subsystems/action.py#L26-L56)：
 
 | `kind` | `p0` | `u0` | `τP` | `τR` | `κ` | 计入短时现场 | `payload` 字段 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -23,7 +23,7 @@
 - **外部配置**：
   - `set_sink(sink)`：注入动作输出回调 `sink(text, meta)`。在实验台 `LabSession` 中，`sink` 把动作写入 trace `ACTION_OUTPUT`（工具调用额外携带 `"tool": tool_name`）。
   - `set_tool_result_sink(sink)`：注入异步工具结果回流回调 `sink(tool_name, result_text, meta)`。实验台中转入 `SensorySubsystem.ingest(..., channel="tool")`，与其他感官刺激平权参与舞台联想、线索触发与情景记忆巩固。
-  - `register_tool(name, handler)`：注册同步或异步工具函数 `handler(text, meta) -> Awaitable[str | None] | str | None`；实验台默认注册时钟工具 `"clock"`（见 [clock_tool.py](file:///e:/AI/M-Agent/src/m_agent/adapters/clock_tool.py)）以及 Gmail 只读工具组 `"gmail_recent"` / `"gmail_search"` / `"gmail_read"` / `"gmail_thread"`（懒加载 OAuth 2.0 授权，详见 [gmail.py](file:///e:/AI/M-Agent/src/m_agent/adapters/gmail.py)）。
+  - `register_tool(name, handler)`：注册同步或异步工具函数 `handler(text, meta) -> Awaitable[str | None] | str | None`；实验台默认注册时钟工具 `"clock"`（见 [clock_tool.py](../../src/m_agent/adapters/clock_tool.py)）以及 Gmail 只读工具组 `"gmail_recent"` / `"gmail_search"` / `"gmail_read"` / `"gmail_thread"`（懒加载 OAuth 2.0 授权，详见 [gmail.py](../../src/m_agent/adapters/gmail.py)）。
 - **广播反应（`on_broadcast`）**：
   - `packet.focus.kind != SignalKind.VOLITION` → 直接返回；
   - `packet.focus.kind == SignalKind.VOLITION` 且无 `tool` → 记录到 `self.outputs`、调用 `sink`、发射说话 `EFFERENCE_COPY`；
@@ -37,7 +37,7 @@
 
 > **说明**：示例仅用于说明机制，不是系统必须达成的目标（INV-4，反补 Bug 式拟合）。
 
-一条 `VOLITION` 在 `0 ms` 广播后生成的 `EFFERENCE_COPY`（`p0=0.85, u0=0.04, τP=6000ms`）按 [dynamics.py](file:///e:/AI/M-Agent/src/m_agent/core/dynamics.py) 实算：
+一条 `VOLITION` 在 `0 ms` 广播后生成的 `EFFERENCE_COPY`（`p0=0.85, u0=0.04, τP=6000ms`）按 [dynamics.py](../../src/m_agent/core/dynamics.py) 实算：
 
 | 时刻 `t` | `P(t)` | `U(t)` | 对 `Θ(t)` 的额外贡献（`β·P`） |
 | --- | --- | --- | --- |
@@ -65,7 +65,7 @@
 
 ## 9. 代码索引
 
-- 源码：[action.py](file:///e:/AI/M-Agent/src/m_agent/subsystems/action.py)
-- 接入点：[session.py](file:///e:/AI/M-Agent/src/m_agent/lab/session.py)
-- 测试：[test_invariants.py](file:///e:/AI/M-Agent/tests/test_invariants.py) · [lab_smoke.py](file:///e:/AI/M-Agent/scripts/lab_smoke.py)
+- 源码：[action.py](../../src/m_agent/subsystems/action.py)
+- 接入点：[session.py](../../src/m_agent/lab/session.py)
+- 测试：[test_invariants.py](../../tests/test_invariants.py) · [lab_smoke.py](../../scripts/lab_smoke.py)
 
