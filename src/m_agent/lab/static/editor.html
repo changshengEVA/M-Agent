@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M-Agent 轨道编辑器</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #060913;
+      --card: #0E1526;
+      --content: #111A30;
+      --border: #243049;
+      --foreground: #E5ECF6;
+      --muted-foreground: #94A3B8;
+      --primary: #38BDF8;
+      --primary-foreground: #061220;
+      --secondary: #1E293B;
+      --secondary-foreground: #E2E8F0;
+      --success: #34D399;
+      --warning: #FBBF24;
+      --error: #FB7185;
+      --placeholder: #64748B;
+      --code-foreground: #7DD3FC;
+    }
+    html.light {
+      --background: #F1F5F9;
+      --card: #FFFFFF;
+      --content: #F8FAFC;
+      --border: #CBD5E1;
+      --foreground: #0F172A;
+      --muted-foreground: #475569;
+      --primary: #0284C7;
+      --primary-foreground: #FFFFFF;
+      --secondary: #E2E8F0;
+      --secondary-foreground: #0F172A;
+      --success: #059669;
+      --warning: #D97706;
+      --error: #E11D48;
+      --placeholder: #94A3B8;
+      --code-foreground: #0369A1;
+    }
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .scroll-thin::-webkit-scrollbar { width: 7px; height: 7px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+    .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+    .event-chip {
+      position: absolute;
+      top: 4px;
+      height: 28px;
+      border-radius: 6px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+      min-width: 34px;
+      cursor: grab;
+      user-select: none;
+      border: 1.5px solid transparent;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+    .event-chip:active { cursor: grabbing; }
+    .event-chip.selected {
+      outline: 2px solid var(--foreground);
+      outline-offset: 1px;
+      z-index: 20;
+    }
+    .lane-row {
+      position: relative;
+      height: 36px;
+      border-bottom: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-2.5 sm:p-3 text-xs">
+  <div class="max-w-[1600px] mx-auto space-y-2.5 min-w-0">
+
+    <!-- 顶栏 -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <h1 class="text-sm font-semibold whitespace-nowrap">M-Agent 轨道编辑器</h1>
+          <input id="track-name" type="text" placeholder="轨道名称" maxlength="80"
+            class="w-[180px] sm:w-[220px] px-2.5 py-1 rounded-md text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+          <input id="track-desc" type="text" placeholder="描述（可选）" maxlength="500"
+            class="w-[200px] sm:w-[260px] px-2.5 py-1 rounded-md text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+          <span id="track-id-badge" class="hidden px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] font-mono text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <label class="inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] mr-1 whitespace-nowrap">
+            <input id="chk-reset-before-play" type="checkbox" class="accent-[var(--primary)]" /> 播放前重置会话
+          </label>
+          <button id="btn-send-play" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 whitespace-nowrap">
+            ▶ 发送到实验台并播放
+          </button>
+          <button id="btn-theme-toggle" class="px-2 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:opacity-85">
+            ☀ / ☾
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-new" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:opacity-85">新建</button>
+          <select id="select-open" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] max-w-[240px]">
+            <option value="">打开轨道…</option>
+          </select>
+          <button id="btn-save" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-85">保存到库</button>
+          <button id="btn-save-as" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:opacity-85">另存为</button>
+          <label class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:opacity-85 cursor-pointer">
+            导入 JSON
+            <input id="input-import-file" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="btn-export" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:opacity-85">导出 JSON</button>
+          <span class="mx-1 text-[var(--border)]">|</span>
+          <button id="btn-undo" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:opacity-85" title="Ctrl+Z">撤销</button>
+          <button id="btn-redo" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:opacity-85" title="Ctrl+Y">重做</button>
+        </div>
+        <div id="status-msg" class="text-xs text-[var(--muted-foreground)] truncate max-w-[420px]">就绪</div>
+      </div>
+
+      <div id="draft-banner" class="hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--warning)] bg-[var(--content)] text-xs">
+        <span class="text-[var(--warning)]">检测到上次未保存的本地草稿，是否恢复？</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-draft-restore" class="px-2 py-0.5 rounded bg-[var(--warning)] text-[var(--primary-foreground)] font-medium">恢复草稿</button>
+          <button id="btn-draft-discard" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--foreground)]">丢弃</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主编辑区：左事件面板 + 中时间线 + 右属性面板 -->
+    <div class="grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)_270px] gap-2.5 items-stretch min-w-0">
+
+      <!-- 左栏：事件类型面板 -->
+      <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 flex flex-col justify-between gap-2 min-w-0">
+        <div class="space-y-1.5">
+          <div class="font-semibold text-[var(--foreground)]">点击在游标处添加</div>
+          <div class="text-[var(--muted-foreground)] font-mono tabular-nums">游标：<span id="cursor-readout">0s</span></div>
+          <div id="palette-list" class="space-y-1.5 pt-1"></div>
+        </div>
+        <p class="text-[var(--muted-foreground)] border-t border-[var(--border)] pt-2 leading-relaxed">
+          轨道只注入外部事件，主体反应由内核实时计算（INV-4）
+        </p>
+      </aside>
+
+      <!-- 中栏：多泳道 DOM 时间线 -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl flex flex-col overflow-hidden min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">缩放</span>
+            <button data-zoom="fit" class="zoom-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)]">适配</button>
+            <button data-zoom="10000" class="zoom-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)]">10s</button>
+            <button data-zoom="60000" class="zoom-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)]">1min</button>
+            <button data-zoom="600000" class="zoom-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)]">10min</button>
+            <button data-zoom="3600000" class="zoom-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)]">1h</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1 text-[var(--muted-foreground)]">
+              吸附
+              <select id="select-snap" class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]">
+                <option value="10">10ms</option>
+                <option value="100" selected>100ms</option>
+                <option value="1000">1000ms</option>
+              </select>
+            </label>
+            <span class="text-[var(--muted-foreground)]">Alt=自由拖动 · 双击泳道添加</span>
+          </div>
+        </div>
+
+        <div class="flex flex-1 min-h-[280px] overflow-hidden">
+          <!-- 左侧固定泳道名 -->
+          <div class="w-[88px] shrink-0 border-r border-[var(--border)] bg-[var(--content)]">
+            <div class="h-[28px] border-b border-[var(--border)] flex items-center px-2 text-[var(--muted-foreground)]">时刻</div>
+            <div id="lane-headers"></div>
+          </div>
+
+          <!-- 右侧横向滚动时间线 -->
+          <div id="timeline-scroll" class="flex-1 overflow-x-auto overflow-y-hidden scroll-thin relative bg-[var(--background)]">
+            <div id="timeline-inner" class="relative" style="min-width: 100%; height: 280px;">
+              <!-- 刻度尺 -->
+              <div id="timeline-ruler" class="relative h-[28px] border-b border-[var(--border)] bg-[var(--content)] cursor-pointer select-none"></div>
+              <!-- 泳道容器 -->
+              <div id="timeline-lanes" class="relative"></div>
+              <!-- 游标竖线 -->
+              <div id="cursor-line" class="pointer-events-none absolute top-0 bottom-0 w-[2px] bg-[var(--primary)] z-10"></div>
+              <!-- 实时播放头 -->
+              <div id="playhead-line" class="hidden pointer-events-none absolute top-0 bottom-0 w-[2px] bg-[var(--success)] z-20"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-3 py-1.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-[var(--muted-foreground)]">
+          <span id="timeline-summary">共 0 条事件 · 时长 0s</span>
+          <span>快捷键：Delete 删除 · Ctrl+D 复制(+1s) · Ctrl+Z/Y 撤销重做</span>
+        </div>
+      </section>
+
+      <!-- 右栏：属性检查器 -->
+      <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 space-y-2 min-w-0">
+        <div class="flex items-center justify-between">
+          <h2 class="font-semibold text-[var(--foreground)]">事件属性</h2>
+          <div class="flex items-center gap-1">
+            <button id="btn-dup-event" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] hover:opacity-85 disabled:opacity-40" disabled>复制</button>
+            <button id="btn-del-event" class="px-2 py-0.5 rounded border border-[var(--error)] text-[var(--error)] hover:opacity-85 disabled:opacity-40" disabled>删除</button>
+          </div>
+        </div>
+        <div id="inspector-empty" class="text-[var(--muted-foreground)] py-4">
+          单击时间线上的事件块，或从左侧添加事件后在此编辑属性。
+        </div>
+        <div id="inspector-form" class="hidden space-y-2">
+          <label class="block space-y-1">
+            <span class="text-[var(--muted-foreground)]">时间（如 83.5s / 1:23.5 / 1500ms）</span>
+            <input id="prop-time" type="text"
+              class="w-full px-2 py-1 rounded-md font-mono bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-[var(--muted-foreground)]">事件类型</span>
+            <select id="prop-type"
+              class="w-full px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]"></select>
+          </label>
+          <label id="wrap-prop-text" class="block space-y-1">
+            <span class="text-[var(--muted-foreground)]">文本内容</span>
+            <textarea id="prop-text" rows="3" maxlength="500"
+              class="w-full px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]"></textarea>
+          </label>
+          <label id="wrap-prop-cue" class="hidden block space-y-1">
+            <span class="text-[var(--muted-foreground)]">触发线索 cue（空格/逗号分隔）</span>
+            <input id="prop-cue" type="text"
+              class="w-full px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </label>
+          <label id="wrap-prop-offset" class="hidden block space-y-1">
+            <span class="text-[var(--muted-foreground)]">上次放电距今（小时）</span>
+            <input id="prop-offset-hours" type="number" min="0" step="0.1"
+              class="w-full px-2 py-1 rounded-md font-mono bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </label>
+          <label id="wrap-prop-ref" class="hidden block space-y-1">
+            <span class="text-[var(--muted-foreground)]">引用名 ref（供 close 引用）</span>
+            <input id="prop-ref" type="text" placeholder="如：t1"
+              class="w-full px-2 py-1 rounded-md font-mono bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </label>
+          <label id="wrap-prop-target-ref" class="hidden block space-y-1">
+            <span class="text-[var(--muted-foreground)]">闭合目标 target_ref</span>
+            <select id="prop-target-ref"
+              class="w-full px-2 py-1 rounded-md font-mono bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]"></select>
+          </label>
+          <label id="wrap-prop-signal-id" class="hidden block space-y-1">
+            <span class="text-[var(--muted-foreground)]">或直接指定 signal_id</span>
+            <input id="prop-signal-id" type="text" placeholder="如：intention:1"
+              class="w-full px-2 py-1 rounded-md font-mono bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </label>
+          <label class="block space-y-1">
+            <span class="text-[var(--muted-foreground)]">备注（运行时忽略）</span>
+            <input id="prop-note" type="text" maxlength="300"
+              class="w-full px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </label>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 底部标签页 -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden min-w-0">
+      <div class="flex items-center gap-1 px-2 py-1.5 border-b border-[var(--border)] overflow-x-auto whitespace-nowrap">
+        <button data-btab="list" class="btab-btn px-2.5 py-1 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">事件列表</button>
+        <button data-btab="gen" class="btab-btn px-2.5 py-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)]">批量生成器</button>
+        <button data-btab="settings" class="btab-btn px-2.5 py-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)]">实验条件</button>
+        <button data-btab="json" class="btab-btn px-2.5 py-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)]">JSON 源码</button>
+        <button data-btab="validate" class="btab-btn px-2.5 py-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] inline-flex items-center gap-1">
+          <span>校验</span>
+          <span id="validate-badge" class="px-1.5 rounded-full font-mono bg-[var(--content)] border border-[var(--border)] text-[var(--success)]">0</span>
+        </button>
+      </div>
+
+      <div class="h-[220px] overflow-y-auto scroll-thin p-2.5">
+        <!-- Tab 1: 事件列表 -->
+        <div id="btab-panel-list">
+          <table class="w-full text-left border-collapse">
+            <thead class="text-[var(--muted-foreground)] border-b border-[var(--border)]">
+              <tr>
+                <th class="py-1 px-2 w-[90px]">时间</th>
+                <th class="py-1 px-2 w-[100px]">类型</th>
+                <th class="py-1 px-2">文本 / 目标</th>
+                <th class="py-1 px-2 w-[100px]">引用/线索</th>
+                <th class="py-1 px-2 w-[60px]"></th>
+              </tr>
+            </thead>
+            <tbody id="event-table-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Tab 2: 批量生成器 -->
+        <div id="btab-panel-gen" class="hidden space-y-2.5">
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)]">类型</span>
+              <select id="gen-type" class="w-full px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--border)]"></select>
+            </label>
+            <label class="space-y-1 col-span-2">
+              <span class="text-[var(--muted-foreground)]">文本模板（<code>{i}</code> 从 1 开始）</span>
+              <input id="gen-text" type="text" value="连续对话脉冲 {i}" class="w-full px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--border)]" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)]">开始时间</span>
+              <input id="gen-start" type="text" value="0s" class="w-full px-2 py-1 rounded-md font-mono bg-[var(--content)] border border-[var(--border)]" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)]">间隔</span>
+              <input id="gen-interval" type="text" value="2.5s" class="w-full px-2 py-1 rounded-md font-mono bg-[var(--content)] border border-[var(--border)]" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)]">条数</span>
+              <input id="gen-count" type="number" min="1" max="2000" value="96" class="w-full px-2 py-1 rounded-md font-mono bg-[var(--content)] border border-[var(--border)]" />
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="gen-preview" class="text-[var(--muted-foreground)]">将生成 96 条事件（0s ~ 3:57.5）</span>
+            <button id="btn-gen-append" class="px-3 py-1.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+              追加到轨道
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: 实验条件 -->
+        <div id="btab-panel-settings" class="hidden space-y-3 max-w-[680px]">
+          <p class="text-[var(--muted-foreground)]">这些属于实验条件覆盖（settings），在加载轨道时生效，不会修改内核动力学规则。</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)]">随机环境事件（07–23 时）</span>
+              <select id="set-env-random" class="w-full px-2 py-1.5 rounded-md bg-[var(--content)] border border-[var(--border)]">
+                <option value="keep">不改</option>
+                <option value="on">开</option>
+                <option value="off">关</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)]">覆盖 U_floor（0.01~0.60，留空不改）</span>
+              <input id="set-ufloor" type="number" min="0.01" max="0.60" step="0.01" placeholder="不改"
+                class="w-full px-2 py-1.5 rounded-md font-mono bg-[var(--content)] border border-[var(--border)]" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)]">覆盖 β（0.00~1.00，留空不改）</span>
+              <input id="set-beta" type="number" min="0.00" max="1.00" step="0.01" placeholder="不改"
+                class="w-full px-2 py-1.5 rounded-md font-mono bg-[var(--content)] border border-[var(--border)]" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Tab 4: JSON 源码 -->
+        <div id="btab-panel-json" class="hidden space-y-2 h-full flex flex-col">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[var(--muted-foreground)]">直接编辑轨道 JSON 后点击「应用」</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-json-refresh" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)]">从编辑区同步</button>
+              <button id="btn-json-apply" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">应用</button>
+            </div>
+          </div>
+          <textarea id="json-source" class="flex-1 min-h-[140px] w-full p-2 rounded-md font-mono text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]"></textarea>
+        </div>
+
+        <!-- Tab 5: 校验 -->
+        <div id="btab-panel-validate" class="hidden space-y-1.5"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <script src="/static/track-model.js"></script>
+  <script src="/static/editor.js"></script>
+</body>
+</html>
+

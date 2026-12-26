@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M-Agent</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bar: #0f1522;
+      --border: #1e293b;
+      --fg: #e5ecf6;
+      --muted: #8492a6;
+      --agent-bg: #151c2c;
+      --user-bg: #1d4ed8;
+      --user-fg: #f8fafc;
+      --inner-bg: rgba(148, 163, 184, 0.08);
+      --inner-fg: #94a3b8;
+      --btn-hover: rgba(148, 163, 184, 0.14);
+      --active-bg: rgba(56, 189, 248, 0.16);
+      --active-fg: #7dd3fc;
+      --active-bd: rgba(56, 189, 248, 0.45);
+      --dot-llm: #34d399;
+      --dot-tpl: #94a3b8;
+      --err-bg: rgba(244, 63, 94, 0.14);
+      --err-fg: #fda4af;
+      --input-bg: #111827;
+      --scroll: #263248;
+    }
+    html.light {
+      --bg: #f6f8fb;
+      --bar: #ffffff;
+      --border: #dbe3ee;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --agent-bg: #ffffff;
+      --user-bg: #2563eb;
+      --user-fg: #ffffff;
+      --inner-bg: rgba(15, 23, 42, 0.045);
+      --inner-fg: #64748b;
+      --btn-hover: rgba(15, 23, 42, 0.07);
+      --active-bg: rgba(2, 132, 199, 0.12);
+      --active-fg: #0369a1;
+      --active-bd: rgba(2, 132, 199, 0.4);
+      --dot-llm: #059669;
+      --dot-tpl: #64748b;
+      --err-bg: rgba(225, 29, 72, 0.1);
+      --err-fg: #be123c;
+      --input-bg: #ffffff;
+      --scroll: #cbd5e1;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow: hidden;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      flex: 0 0 auto;
+      height: 42px;
+      padding: 0 10px 0 12px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      background: var(--dot-tpl);
+    }
+    .dot.llm {
+      background: var(--dot-llm);
+    }
+    #backend-name {
+      color: var(--fg);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 150px;
+    }
+    #sim-clock {
+      font-variant-numeric: tabular-nums;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 0 0 auto;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: var(--btn-hover);
+      color: var(--fg);
+    }
+    .btn.active {
+      background: var(--active-bg);
+      color: var(--active-fg);
+      border-color: var(--active-bd);
+    }
+    .btn.danger {
+      color: var(--err-fg);
+      background: var(--err-bg);
+    }
+    .hidden {
+      display: none !important;
+    }
+    #messages {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 14px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      user-select: text;
+    }
+    #messages::-webkit-scrollbar {
+      width: 6px;
+    }
+    #messages::-webkit-scrollbar-thumb {
+      background: var(--scroll);
+      border-radius: 999px;
+    }
+    #messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .msg-row {
+      display: flex;
+      width: 100%;
+    }
+    .msg-row.user {
+      justify-content: flex-end;
+    }
+    .msg-row.agent {
+      justify-content: flex-start;
+    }
+    .bubble {
+      max-width: 82%;
+      padding: 8px 12px;
+      border-radius: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+    }
+    .msg-row.user .bubble {
+      background: var(--user-bg);
+      color: var(--user-fg);
+      border-bottom-right-radius: 4px;
+    }
+    .msg-row.agent .bubble {
+      background: var(--agent-bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .inner-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 2px 6px;
+      margin: -4px 0;
+      border-radius: 6px;
+      background: var(--inner-bg);
+      color: var(--inner-fg);
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+    }
+    .inner-tag {
+      flex: 0 0 auto;
+      font-size: 11px;
+      opacity: 0.8;
+      font-family: Consolas, "Segoe UI", "Microsoft YaHei UI", monospace;
+    }
+    body:not(.show-inner) .inner-row {
+      display: none;
+    }
+    .error-row {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--err-bg);
+      color: var(--err-fg);
+      font-size: 12px;
+      word-break: break-word;
+      user-select: text;
+    }
+    footer {
+      flex: 0 0 auto;
+      padding: 8px 10px 10px;
+      background: var(--bar);
+      border-top: 1px solid var(--border);
+    }
+    #input {
+      display: block;
+      width: 100%;
+      min-height: 36px;
+      max-height: 132px;
+      padding: 7px 10px;
+      resize: none;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--input-bg);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.45;
+      outline: none;
+    }
+    #input:focus {
+      border-color: var(--active-bd);
+    }
+    #env-panel {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .env-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .env-chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--agent-bg);
+      color: var(--fg);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .env-chip.current {
+      background: var(--active-bg);
+      color: var(--active-fg);
+      border-color: var(--active-bd);
+    }
+    .env-create {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    #env-new-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 26px;
+      padding: 2px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--input-bg);
+      color: var(--fg);
+      font-size: 12px;
+      outline: none;
+    }
+    #env-error {
+      color: var(--err-fg);
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="backend-name"></span>
+      <span id="sim-clock">00:00</span>
+    </div>
+    <div class="actions">
+      <button id="btn-env" class="btn hidden" type="button"></button>
+      <button id="btn-inner" class="btn" type="button">内心</button>
+      <button id="btn-lab" class="btn hidden" type="button">实验台</button>
+      <button id="btn-theme" class="btn" type="button">☀</button>
+      <button id="btn-reset" class="btn" type="button">清空</button>
+    </div>
+  </header>
+
+  <section id="env-panel" class="hidden">
+    <div id="env-list" class="env-list"></div>
+    <div class="env-create">
+      <input id="env-new-name" type="text" placeholder="" />
+      <button id="btn-env-new" class="btn" type="button">新建</button>
+      <button id="btn-env-clone" class="btn" type="button">克隆当前</button>
+    </div>
+    <div id="env-error" class="hidden"></div>
+  </section>
+
+  <main id="messages"></main>
+
+  <footer>
+    <textarea id="input" rows="1" placeholder=""></textarea>
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const DAY_MS = 24 * 3600 * 1000;
+      const HOUR_MS = 3600 * 1000;
+      const MIN_MS = 60 * 1000;
+
+      const messagesEl = document.getElementById("messages");
+      const inputEl = document.getElementById("input");
+      const dotEl = document.getElementById("status-dot");
+      const backendEl = document.getElementById("backend-name");
+      const clockEl = document.getElementById("sim-clock");
+      const btnEnv = document.getElementById("btn-env");
+      const envPanelEl = document.getElementById("env-panel");
+      const envListEl = document.getElementById("env-list");
+      const envNewNameEl = document.getElementById("env-new-name");
+      const btnEnvNew = document.getElementById("btn-env-new");
+      const btnEnvClone = document.getElementById("btn-env-clone");
+      const envErrorEl = document.getElementById("env-error");
+      const btnInner = document.getElementById("btn-inner");
+      const btnLab = document.getElementById("btn-lab");
+      const btnTheme = document.getElementById("btn-theme");
+      const btnReset = document.getElementById("btn-reset");
+
+      let sessionId = "";
+      let lastSeq = 0;
+      let currentProfile = "";
+      let polling = false;
+      let pollTimer = null;
+      let confirmResetTimer = null;
+      let resetArmed = false;
+
+      function formatHHMM(ms) {
+        const rem = ((Number(ms) % DAY_MS) + DAY_MS) % DAY_MS;
+        const hh = String(Math.floor(rem / HOUR_MS)).padStart(2, "0");
+        const mm = String(Math.floor((rem % HOUR_MS) / MIN_MS)).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+
+      function setStatus(name, isLlm, nowMs, profileName, profilesEnabled) {
+        if (name) backendEl.textContent = name;
+        dotEl.classList.toggle("llm", Boolean(isLlm));
+        if (Number.isFinite(Number(nowMs))) {
+          clockEl.textContent = formatHHMM(nowMs);
+        }
+        if (profilesEnabled !== undefined) {
+          btnEnv.classList.toggle("hidden", !profilesEnabled);
+        }
+        if (profileName !== undefined && profileName !== null) {
+          currentProfile = String(profileName || "");
+          if (currentProfile) {
+            btnEnv.textContent = `档:${currentProfile}`;
+          } else {
+            btnEnv.textContent = "档:main";
+          }
+        }
+      }
+
+      function showEnvError(msg) {
+        if (!msg) {
+          envErrorEl.textContent = "";
+          envErrorEl.classList.add("hidden");
+          return;
+        }
+        envErrorEl.textContent = String(msg);
+        envErrorEl.classList.remove("hidden");
+      }
+
+      async function refreshEnvPanel() {
+        const api = getApi();
+        if (!api || !api.list_profiles) return;
+        showEnvError("");
+        try {
+          const res = await api.list_profiles();
+          if (!res || !res.ok) {
+            showEnvError(res && res.error ? res.error : "读取档位失败");
+            return;
+          }
+          const cur = String(res.current || currentProfile || "");
+          envListEl.innerHTML = "";
+          const list = Array.isArray(res.profiles) ? res.profiles : [];
+          for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = `env-chip${p.name === cur ? " current" : ""}`;
+            chip.textContent = `${p.name} (${Number(p.memory_count || 0)})`;
+            chip.addEventListener("click", async () => {
+              if (p.name === cur) {
+                envPanelEl.classList.add("hidden");
+                return;
+              }
+              const sw = await api.switch_profile(p.name);
+              if (!sw || !sw.ok) {
+                showEnvError(sw && sw.error ? sw.error : "切换失败");
+                return;
+              }
+              clearMessages();
+              lastSeq = 0;
+              envPanelEl.classList.add("hidden");
+              await pollOnce(true);
+            });
+            envListEl.appendChild(chip);
+          }
+        } catch (err) {
+          showEnvError(String(err));
+        }
+      }
+
+      function isNearBottom() {
+        return messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
+      }
+
+      function scrollToBottom() {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      function appendEvent(ev) {
+        if (!ev || !ev.role) return;
+        if (ev.role === "user" || ev.role === "agent") {
+          const row = document.createElement("div");
+          row.className = `msg-row ${ev.role}`;
+          const bubble = document.createElement("div");
+          bubble.className = "bubble";
+          bubble.textContent = String(ev.text || "");
+          row.appendChild(bubble);
+          messagesEl.appendChild(row);
+        } else if (ev.role === "inner") {
+          const row = document.createElement("div");
+          row.className = "inner-row";
+          const tag = document.createElement("span");
+          tag.className = "inner-tag";
+          tag.textContent = `[${String(ev.tag || "")}]`;
+          const body = document.createElement("span");
+          body.textContent = String(ev.text || "");
+          row.appendChild(tag);
+          row.appendChild(body);
+          messagesEl.appendChild(row);
+        } else if (ev.role === "error") {
+          const row = document.createElement("div");
+          row.className = "error-row";
+          row.textContent = String(ev.text || "");
+          messagesEl.appendChild(row);
+        }
+      }
+
+      function clearMessages() {
+        messagesEl.innerHTML = "";
+      }
+
+      function autoResize() {
+        inputEl.style.height = "auto";
+        const next = Math.min(132, Math.max(36, inputEl.scrollHeight));
+        inputEl.style.height = `${next}px`;
+      }
+
+      function disarmReset() {
+        resetArmed = false;
+        btnReset.textContent = "清空";
+        btnReset.classList.remove("danger");
+        if (confirmResetTimer) {
+          clearTimeout(confirmResetTimer);
+          confirmResetTimer = null;
+        }
+      }
+
+      function getApi() {
+        return window.pywebview && window.pywebview.api ? window.pywebview.api : null;
+      }
+
+      async function sendCurrent() {
+        const api = getApi();
+        if (!api) return;
+        const text = inputEl.value.trim();
+        if (!text) return;
+        inputEl.value = "";
+        autoResize();
+        try {
+          await api.send_message(text);
+          await pollOnce(true);
+        } catch (err) {
+          appendEvent({ role: "error", text: String(err) });
+          scrollToBottom();
+        }
+      }
+
+      async function pollOnce(forceScroll = false) {
+        if (polling) return;
+        const api = getApi();
+        if (!api) return;
+        polling = true;
+        try {
+          const stick = forceScroll || isNearBottom();
+          const res = await api.poll_events(lastSeq, sessionId);
+          if (!res) return;
+          setStatus(res.backend_name, res.is_llm, res.now_ms, res.profile_name, res.profiles_enabled);
+          if (res.reset) {
+            clearMessages();
+            sessionId = String(res.session_id || "");
+            lastSeq = 0;
+          } else if (res.session_id) {
+            sessionId = String(res.session_id);
+          }
+          const events = Array.isArray(res.events) ? res.events : [];
+          for (let i = 0; i < events.length; i++) {
+            appendEvent(events[i]);
+          }
+          if (typeof res.last_seq === "number" && res.last_seq >= lastSeq) {
+            lastSeq = res.last_seq;
+          }
+          if ((events.length > 0 || forceScroll) && stick) {
+            scrollToBottom();
+          }
+        } catch {
+          // Keep polling quietly on transient bridge errors.
+        } finally {
+          polling = false;
+        }
+      }
+
+      async function initBridge() {
+        const api = getApi();
+        if (!api) return;
+        try {
+          const info = await api.get_init();
+          if (info) {
+            sessionId = String(info.session_id || "");
+            setStatus(info.backend_name, info.is_llm, info.now_ms, info.profile_name, info.profiles_enabled);
+            if (info.lab_url) {
+              btnLab.classList.remove("hidden");
+            } else {
+              btnLab.classList.add("hidden");
+            }
+          }
+        } catch {}
+        await pollOnce(true);
+        if (!pollTimer) {
+          pollTimer = setInterval(() => pollOnce(false), 100);
+        }
+        inputEl.focus();
+      }
+
+      btnEnv.addEventListener("click", async () => {
+        const hidden = envPanelEl.classList.toggle("hidden");
+        if (!hidden) {
+          await refreshEnvPanel();
+          envNewNameEl.focus();
+        }
+      });
+
+      async function createEnvAction(cloneCurrent) {
+        const api = getApi();
+        if (!api || !api.create_profile) return;
+        const nm = envNewNameEl.value.trim();
+        if (!nm) {
+          showEnvError("请输入新档名称");
+          return;
+        }
+        showEnvError("");
+        const res = await api.create_profile(nm, cloneCurrent ? currentProfile : "");
+        if (!res || !res.ok) {
+          showEnvError(res && res.error ? res.error : "创建失败");
+          return;
+        }
+        envNewNameEl.value = "";
+        clearMessages();
+        lastSeq = 0;
+        envPanelEl.classList.add("hidden");
+        await pollOnce(true);
+      }
+
+      btnEnvNew.addEventListener("click", () => createEnvAction(false));
+      btnEnvClone.addEventListener("click", () => createEnvAction(true));
+
+      btnInner.addEventListener("click", () => {
+        const on = document.body.classList.toggle("show-inner");
+        btnInner.classList.toggle("active", on);
+        if (on && isNearBottom()) {
+          scrollToBottom();
+        }
+      });
+
+      btnLab.addEventListener("click", () => {
+        const api = getApi();
+        if (api) api.open_lab();
+      });
+
+      btnTheme.addEventListener("click", () => {
+        const isLight = document.documentElement.classList.toggle("light");
+        btnTheme.textContent = isLight ? "☾" : "☀";
+      });
+
+      btnReset.addEventListener("click", async () => {
+        if (!resetArmed) {
+          resetArmed = true;
+          btnReset.textContent = "确认清空";
+          btnReset.classList.add("danger");
+          confirmResetTimer = setTimeout(disarmReset, 3000);
+          return;
+        }
+        disarmReset();
+        const api = getApi();
+        if (!api) return;
+        try {
+          await api.reset_session();
+          clearMessages();
+          lastSeq = 0;
+          await pollOnce(true);
+        } catch (err) {
+          appendEvent({ role: "error", text: String(err) });
+        }
+        inputEl.focus();
+      });
+
+      inputEl.addEventListener("input", autoResize);
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendCurrent();
+        }
+      });
+
+      window.addEventListener("pywebviewready", initBridge);
+      if (getApi()) {
+        initBridge();
+      }
+      inputEl.focus();
+    })();
+  </script>
+</body>
+</html>

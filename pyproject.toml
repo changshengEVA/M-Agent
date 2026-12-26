@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "m-agent"
-version = "0.4.0.dev0"
-description = "M-Agent subject runtime rebuild."
+version = "1.0.0.dev0"
+description = "M-Agent: decentralized unconscious container and pluggable async subsystem runtime for continuous LLM consciousness stream."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -16,4 +16,9 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 m_agent = ["py.typed"]
-"m_agent.web" = ["static/*.html", "static/*.js", "static/*.css"]
+"m_agent.chat" = ["*.html"]
+"m_agent.lab" = ["static/*", "tracks/*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
