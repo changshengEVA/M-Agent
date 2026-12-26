@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections.abc import Sequence
+from pathlib import Path
 import sys
 
 from m_agent.adapters import LabConfig
@@ -24,9 +25,10 @@ def _print_env_list(pm: ProfileManager) -> None:
     for info in items:
         mark = "*" if info.active else " "
         extra = f"  [{info.description}]" if info.description else ""
+        persona_flag = "有" if info.has_persona else "-"
         print(
             f"{mark} {info.name:<16}  记忆={info.memory_count:<4}  归档={info.archive_count:<4}  "
-            f"会话={info.session_count:<4}  {info.path}{extra}"
+            f"会话={info.session_count:<4}  人格={persona_flag:<2}  {info.path}{extra}"
         )
 
 
@@ -93,6 +95,50 @@ def _handle_env_command(args: argparse.Namespace) -> int:
             print(f"记忆条数：{info.memory_count}")
             print(f"归档条数：{info.archive_count}")
             print(f"会话记录：{info.session_count}")
+            p_path = pm.persona_path(name)
+            if info.has_persona:
+                print(f"人格设定：已配置 ({p_path})")
+            else:
+                print("人格设定：未配置（默认中性）")
+            return 0
+
+        if action == "persona":
+            mutating = sum(
+                1 for flag in (args.set_text is not None, args.file_path is not None, bool(args.clear)) if flag
+            )
+            if mutating > 1:
+                print("错误：--set、--file、--clear 不能同时使用", file=sys.stderr)
+                return 2
+            pm.ensure_default_envs()
+            name = _pick_env_arg(args) or pm.get_active_env()
+            if args.clear:
+                removed = pm.clear_persona(name)
+                print(f"已清空档位 [{name}] 的人格提示词" if removed else f"档位 [{name}] 当前未设置人格提示词")
+                return 0
+            if args.file_path is not None:
+                src = Path(args.file_path)
+                if not src.is_file():
+                    print(f"错误：找不到文件 {src}", file=sys.stderr)
+                    return 1
+                content = src.read_text(encoding="utf-8-sig")
+                target = pm.set_persona(name, content)
+                print(f"已导入人格提示词到档位 [{name}]：{target}")
+                return 0
+            if args.set_text is not None:
+                target = pm.set_persona(name, args.set_text)
+                if args.set_text.strip():
+                    print(f"已写入档位 [{name}] 的人格提示词：{target}")
+                else:
+                    print(f"已清空档位 [{name}] 的人格提示词")
+                return 0
+            text = pm.get_persona(name)
+            target = pm.persona_path(name)
+            print(f"档位：{name}  文件：{target}")
+            if text:
+                print("-" * 40)
+                print(text)
+            else:
+                print("（当前未设置独立人格提示词，使用默认中性意识流；可直接编辑该路径或用 --set / --file 设置）")
             return 0
 
         print(f"未知 env 子命令：{action}", file=sys.stderr)
@@ -202,6 +248,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_env_info.add_argument("name", nargs="?", default=None, help="档位名称（默认当前激活档位）")
     p_env_info.add_argument("-n", "--env-name", default=None, help="档位名称（可选 -n 写法）")
     p_env_info.add_argument("--data-root", default="data", help="多档存储根目录（默认 data）")
+
+    p_env_persona = env_sub.add_parser("persona", help="查看或设置指定档位的人格提示词 (persona.md)")
+    p_env_persona.add_argument("name", nargs="?", default=None, help="档位名称（默认当前激活档位）")
+    p_env_persona.add_argument("-n", "--env-name", default=None, help="档位名称（可选 -n 写法）")
+    p_env_persona.add_argument("--set", dest="set_text", default=None, help="直接写入一段人格提示词文本")
+    p_env_persona.add_argument("--file", dest="file_path", default=None, help="从指定文本/Markdown 文件导入人格提示词")
+    p_env_persona.add_argument("--clear", action="store_true", help="清空该档位的人格提示词")
+    p_env_persona.add_argument("--data-root", default="data", help="多档存储根目录（默认 data）")
 
     p_envs = sub.add_parser("envs", help="env list 的快捷别名")
     p_envs.add_argument("--data-root", default="data", help="多档存储根目录（默认 data）")

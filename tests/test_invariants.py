@@ -481,3 +481,42 @@ def test_consciousness_interrupt_baton_and_rebound() -> None:
     assert first_env is not None and first_env.kappa == 0.0
     open_envs = [e for e in cons2.observe_envelopes(clock2.now_ms()) if e.kappa > 0.0]
     assert open_envs == []
+
+
+def test_persona_injection_preserves_protocol_and_zero_theta_inflation() -> None:
+    from m_agent.subsystems.consciousness import SYSTEM_PROMPT, build_system_prompt
+
+    assert build_system_prompt(None) == SYSTEM_PROMPT
+    assert build_system_prompt("   ") == SYSTEM_PROMPT
+
+    class _CaptureBackend:
+        def __init__(self) -> None:
+            self.requests = []
+
+        async def stream(self, request):
+            self.requests.append(request)
+            yield "<thought>（默念）嗯。</thought>"
+
+    clock = VirtualClock(0)
+    sensory = SensorySubsystem()
+    backend = _CaptureBackend()
+    cons = ConsciousnessSubsystem(backend, persona="说话简短温和，像熟人夜聊。")
+    container = UnconsciousContainer(clock, [sensory, cons])
+
+    sensory.ingest("夜深了", channel="dialog")
+    clock.run_for(100)
+
+    b1 = _ignitions(container)[0]
+    assert b1.data["theta"] == ValveParams().u_floor
+    sys_msg = backend.requests[0].messages[0]["content"]
+    assert SYSTEM_PROMPT in sys_msg
+    assert "说话简短温和，像熟人夜聊。" in sys_msg
+
+    # Hot-update persona without restarting runtime.
+    cons.set_persona("冷静干练，直击重点。")
+    clock.advance_to(30_000)
+    sensory.ingest("汇报进度", channel="dialog")
+    clock.run_for(100)
+    sys_msg2 = backend.requests[1].messages[0]["content"]
+    assert "冷静干练，直击重点。" in sys_msg2
+    assert "熟人夜聊" not in sys_msg2

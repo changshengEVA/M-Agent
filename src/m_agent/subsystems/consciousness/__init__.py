@@ -9,6 +9,7 @@ from m_agent.subsystems.consciousness.context_pruner import (
     SYSTEM_PROMPT,
     ContextPruner,
     GenerationRequest,
+    build_system_prompt,
 )
 from m_agent.subsystems.consciousness.stream_engine import ConsciousnessSubsystem
 
@@ -22,4 +23,5 @@ __all__ = [
     "RecordingBackend",
     "SYSTEM_PROMPT",
     "TemplateBackend",
+    "build_system_prompt",
 ]

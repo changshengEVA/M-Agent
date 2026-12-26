@@ -10,6 +10,7 @@ import uuid
 from m_agent.adapters import ClockTool, EmbeddingClient, GmailToolSuite, LabConfig, OpenAIStreamBackend
 from m_agent.contracts.clock import CancelHandle
 from m_agent.core import RealTimeAsyncClock, TraceLog, TraceRecord, UnconsciousContainer, ValveParams
+from m_agent.profiles import MAX_PERSONA_CHARS, PERSONA_FILENAME, load_persona_from_dir
 from m_agent.lab.tracks import (
     RandomEnvTrack,
     list_builtin_tracks,
@@ -49,6 +50,8 @@ class LabSession:
         seed_default_drive: bool = True,
         profile_name: str | None = None,
         shared_gmail_dir: str | Path | None = None,
+        persona: str | None = None,
+        fallback_persona_root: str | Path | None = None,
         loop: asyncio.AbstractEventLoop,
     ) -> None:
         self._config = config
@@ -59,6 +62,10 @@ class LabSession:
         self._seed_default_drive = bool(seed_default_drive)
         self._profile_name: str | None = (str(profile_name).strip() or None) if profile_name else None
         self._shared_gmail_dir: Path | None = Path(shared_gmail_dir) if shared_gmail_dir is not None else None
+        self._explicit_persona: str | None = persona
+        self._fallback_persona_root: Path | None = (
+            Path(fallback_persona_root) if fallback_persona_root is not None else None
+        )
 
         self._session_id: str = ""
         self._backend_label: str = ""
@@ -95,6 +102,8 @@ class LabSession:
         seed_default_drive: bool = True,
         profile_name: str | None = None,
         shared_gmail_dir: str | Path | None = None,
+        persona: str | None = None,
+        fallback_persona_root: str | Path | None = None,
     ) -> LabSession:
         # Always construct RealTimeAsyncClock inside the running event loop.
         loop = asyncio.get_running_loop()
@@ -107,6 +116,8 @@ class LabSession:
             seed_default_drive=seed_default_drive,
             profile_name=profile_name,
             shared_gmail_dir=shared_gmail_dir,
+            persona=persona,
+            fallback_persona_root=fallback_persona_root,
             loop=loop,
         )
 
@@ -146,7 +157,12 @@ class LabSession:
             self._data_dir / "memory" / "archive",
         )
         self.memory = MemorySubsystem(mem_store, archive=self.archive)
-        self.consciousness = ConsciousnessSubsystem(backend_impl)
+        resolved_persona = (
+            self._explicit_persona.strip()
+            if self._explicit_persona is not None
+            else load_persona_from_dir(self._data_dir, fallback_root=self._fallback_persona_root)
+        )
+        self.consciousness = ConsciousnessSubsystem(backend_impl, persona=resolved_persona)
 
         scorer = None
         if isinstance(mem_store, EmbeddingMemoryStore) and self._config.embedding is not None:
@@ -202,12 +218,13 @@ class LabSession:
             self.drive.add("年底工作还没着落", last_fired_offset_ms=2 * 3_600_000)
 
         profile_part = f" · 档位={self._profile_name}" if self._profile_name else ""
+        persona_part = f" · 人格=已加载({len(resolved_persona)}字)" if resolved_persona else ""
         self.trace.record(
             "NOTE",
             self.clock.now_ms(),
             {
                 "message": (
-                    f"实验台启动（session={self._session_id}）{profile_part} · "
+                    f"实验台启动（session={self._session_id}）{profile_part}{persona_part} · "
                     f"意识流={self._backend_label} · 记忆={self._memory_label}"
                 )
             },
@@ -261,6 +278,7 @@ class LabSession:
         return {
             "session_id": self._session_id,
             "profile_name": self._profile_name,
+            "has_persona": bool(self.consciousness.persona),
             "start_ms": START_SIM_MS,
             "now_ms": self.clock.now_ms(),
             "speed": self.clock.speed,
@@ -528,6 +546,24 @@ class LabSession:
                 name = str(cmd.get("name", "")).strip()
                 track = load_builtin_track(name)
                 return self._load_validated_track(track, prefix="已加载内置轨道：")
+
+            if action == "set_persona":
+                raw_text = str(cmd.get("text", "")).strip()
+                if len(raw_text) > MAX_PERSONA_CHARS:
+                    return {"ok": False, "error": f"人格提示词不能超过 {MAX_PERSONA_CHARS} 字"}
+                self.consciousness.set_persona(raw_text)
+                if bool(cmd.get("persist", True)):
+                    target = self._data_dir / PERSONA_FILENAME
+                    if raw_text:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        tmp = target.with_suffix(target.suffix + ".tmp")
+                        tmp.write_text(f"{raw_text}\n", encoding="utf-8")
+                        tmp.replace(target)
+                    elif target.is_file():
+                        target.unlink()
+                msg = f"已更新当前人格设定（{len(raw_text)} 字）" if raw_text else "已清空当前人格设定"
+                self.trace.record("NOTE", self.clock.now_ms(), {"message": msg})
+                return {"ok": True, "has_persona": bool(raw_text), "length": len(raw_text)}
 
             if action == "reset":
                 return self.reset()

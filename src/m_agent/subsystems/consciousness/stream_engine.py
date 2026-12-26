@@ -22,12 +22,13 @@ class ConsciousnessSubsystem(BaseSubsystem):
         max_clauses_per_generation: int = 6,
         p_min: float = P_MIN,
         name: str = "consciousness",
+        persona: str | None = None,
     ) -> None:
         super().__init__(name, p_min=p_min)
         self._backend = backend
         # Engineering length bound to prevent runaway single generations (not a theory rule).
         self._max_clauses = max(1, int(max_clauses_per_generation))
-        self._pruner = ContextPruner(p_min=p_min, own_source=name)
+        self._pruner = ContextPruner(p_min=p_min, own_source=name, persona=persona)
         self._is_streaming: bool = False
         self._task_handle: CancelHandle | None = None
         self._active_agen: Any = None
@@ -40,6 +41,13 @@ class ConsciousnessSubsystem(BaseSubsystem):
     @property
     def is_streaming(self) -> bool:
         return self._is_streaming
+
+    @property
+    def persona(self) -> str:
+        return self._pruner.persona
+
+    def set_persona(self, persona: str | None) -> None:
+        self._pruner.set_persona(persona)
 
     def _should_respond(self, packet: BroadcastPacket) -> tuple[bool, SignalEnvelope | None]:
         focus = packet.focus

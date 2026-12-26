@@ -129,6 +129,7 @@ class BackgroundChatRuntime:
             seed_default_drive=self._seed_default_drive,
             profile_name=self._profile_name,
             shared_gmail_dir=self._shared_gmail_dir,
+            fallback_persona_root=(self._profile_manager.root_dir if self._profile_manager is not None else None),
         )
         self.session = session
 

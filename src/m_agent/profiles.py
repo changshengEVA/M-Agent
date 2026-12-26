@@ -14,6 +14,8 @@ from typing import Any
 DEFAULT_CHAT_ENV = "main"
 DEFAULT_LAB_ENV = "lab"
 LEGACY_ENV = "legacy"
+PERSONA_FILENAME = "persona.md"
+MAX_PERSONA_CHARS = 8000
 
 _ENV_NAME_RE = re.compile(r"^[A-Za-z0-9\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff._-]{0,47}$")
 _WIN_RESERVED = frozenset(
@@ -140,6 +142,34 @@ def _count_sessions(env_path: Path) -> int:
         return 0
 
 
+def load_persona_from_dir(data_dir: str | Path, *, fallback_root: str | Path | None = None) -> str:
+    """Load optional persona.md from data_dir, falling back to fallback_root/persona.md."""
+    local_path = Path(data_dir) / PERSONA_FILENAME
+    if local_path.is_file():
+        try:
+            return local_path.read_text(encoding="utf-8-sig").strip()[:MAX_PERSONA_CHARS]
+        except OSError:
+            return ""
+    if fallback_root is not None:
+        fb_path = Path(fallback_root) / PERSONA_FILENAME
+        if fb_path.is_file():
+            try:
+                return fb_path.read_text(encoding="utf-8-sig").strip()[:MAX_PERSONA_CHARS]
+            except OSError:
+                return ""
+    return ""
+
+
+def _has_persona_file(env_path: Path) -> bool:
+    p = env_path / PERSONA_FILENAME
+    if not p.is_file():
+        return False
+    try:
+        return bool(p.read_text(encoding="utf-8-sig").strip())
+    except OSError:
+        return False
+
+
 @dataclass(frozen=True)
 class EnvInfo:
     """Metadata and storage counts for a single M-Agent profile/environment ('档')."""
@@ -153,6 +183,7 @@ class EnvInfo:
     memory_count: int
     archive_count: int
     session_count: int
+    has_persona: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -165,6 +196,7 @@ class EnvInfo:
             "memory_count": self.memory_count,
             "archive_count": self.archive_count,
             "session_count": self.session_count,
+            "has_persona": self.has_persona,
         }
 
 
@@ -291,6 +323,9 @@ class ProfileManager:
                 src_sub = src_dir / sub
                 if src_sub.is_dir():
                     shutil.copytree(src_sub, target / sub, dirs_exist_ok=True)
+            src_persona = src_dir / PERSONA_FILENAME
+            if src_persona.is_file():
+                shutil.copy2(src_persona, target / PERSONA_FILENAME)
 
         for sub in _ENV_SUBDIRS:
             (target / sub).mkdir(parents=True, exist_ok=True)
@@ -328,6 +363,43 @@ class ProfileManager:
             sub_path.mkdir(parents=True, exist_ok=True)
         return self.get_env_info(clean)
 
+    def persona_path(self, name: str) -> Path:
+        return self.env_dir(name) / PERSONA_FILENAME
+
+    def get_persona(self, name: str, *, include_global_fallback: bool = False) -> str:
+        clean = validate_env_name(name)
+        if not self.env_exists(clean):
+            raise FileNotFoundError(f"存档环境 '{clean}' 不存在")
+        return load_persona_from_dir(
+            self.env_dir(clean),
+            fallback_root=self.root_dir if include_global_fallback else None,
+        )
+
+    def set_persona(self, name: str, text: str) -> Path:
+        clean = validate_env_name(name)
+        if not self.env_exists(clean):
+            raise FileNotFoundError(f"存档环境 '{clean}' 不存在")
+        clean_text = str(text or "").strip()
+        if len(clean_text) > MAX_PERSONA_CHARS:
+            raise ValueError(f"人格提示词不能超过 {MAX_PERSONA_CHARS} 字（当前 {len(clean_text)} 字）")
+        target = self.persona_path(clean)
+        if not clean_text:
+            if target.is_file():
+                target.unlink()
+            return target
+        _write_text_atomic(target, f"{clean_text}\n")
+        return target
+
+    def clear_persona(self, name: str) -> bool:
+        clean = validate_env_name(name)
+        if not self.env_exists(clean):
+            raise FileNotFoundError(f"存档环境 '{clean}' 不存在")
+        target = self.persona_path(clean)
+        if not target.is_file():
+            return False
+        target.unlink()
+        return True
+
     def get_env_info(self, name: str, *, _active_name: str | None = None) -> EnvInfo:
         clean = validate_env_name(name)
         target = self.env_dir(clean)
@@ -358,6 +430,7 @@ class ProfileManager:
             memory_count=_count_memories(target),
             archive_count=_count_archives(target),
             session_count=_count_sessions(target),
+            has_persona=_has_persona_file(target),
         )
 
     def list_envs(self) -> list[EnvInfo]:

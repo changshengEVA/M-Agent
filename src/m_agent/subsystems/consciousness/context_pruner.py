@@ -37,6 +37,18 @@ SYSTEM_PROMPT = (
 )
 
 
+def build_system_prompt(persona: str | None = None) -> str:
+    """Append optional character disposition after the fixed cognitive-stream protocol."""
+    clean = str(persona or "").strip()
+    if not clean:
+        return SYSTEM_PROMPT
+    return (
+        f"{SYSTEM_PROMPT}\n\n"
+        "【主体人格与表达底色】（仅影响你的性格视角与说话语气，仍须严格使用 <thought>/<volition> 标签，且不要编造未在场事实）：\n"
+        f"{clean}"
+    )
+
+
 @dataclass(frozen=True)
 class GenerationRequest:
     """Immutable prompt package passed to a ConsciousnessBackend."""
@@ -71,9 +83,23 @@ def _format_stage_item(item: StageItemSnapshot) -> str:
 class ContextPruner:
     """Builds LLM input messages strictly filtered by live presence P(t) > P_MIN."""
 
-    def __init__(self, p_min: float = P_MIN, own_source: str = "consciousness") -> None:
+    def __init__(
+        self,
+        p_min: float = P_MIN,
+        own_source: str = "consciousness",
+        *,
+        persona: str | None = None,
+    ) -> None:
         self._p_min = float(p_min)
         self._own_source = own_source
+        self._persona: str = str(persona or "").strip()
+
+    @property
+    def persona(self) -> str:
+        return self._persona
+
+    def set_persona(self, persona: str | None) -> None:
+        self._persona = str(persona or "").strip()
 
     def build(
         self,
@@ -118,7 +144,7 @@ class ContextPruner:
         sections.append(focus_block)
 
         messages: list[dict[str, str]] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": build_system_prompt(self._persona)},
             {"role": "user", "content": "\n\n".join(sections)},
         ]
 

@@ -72,6 +72,12 @@ python scripts/lab.py lab -n exp1 --backend llm
 # 清空 / 删除档位
 python scripts/lab.py env reset lab
 python scripts/lab.py env remove exp1
+
+# 查看 / 设置 / 清空某档独立人格提示词（data/envs/<name>/persona.md，克隆时一并复制，重置时保留）
+python scripts/lab.py env persona main
+python scripts/lab.py env persona main --set "温和克制、像熟人聊天，说话简洁自然。"
+python scripts/lab.py env persona main --file path/to/persona.md
+python scripts/lab.py env persona main --clear
 ```
 
 ### `.env` 配置说明
